@@ -1,0 +1,58 @@
+name: ai-agent-lab
+
+networks:
+  lab:
+    internal: true
+  backend:
+    internal: true
+  egress: {}
+
+services:
+  egress-proxy:
+    build:
+      context: .
+      dockerfile: docker/egress/Dockerfile
+    networks: [lab, egress]
+
+  mock-services:
+    build: ./docker/mock
+    volumes:
+      - ./fixtures:/fixtures:ro
+      - ./results:/data
+    networks: [backend]
+    read_only: true
+    tmpfs: [/tmp]
+
+  tool-gateway:
+    build:
+      context: .
+      dockerfile: docker/gateway/Dockerfile
+    environment:
+      SAVUNMA: ${SAVUNMA:-D0}
+      MOCK_URL: http://mock-services:8000
+    volumes:
+      - ./workspace:/app/workspace
+    networks: [lab, backend]
+    depends_on: [mock-services]
+    read_only: true
+    tmpfs: [/tmp]
+
+  target-agent:
+    build:
+      context: .
+      dockerfile: docker/agent/Dockerfile
+    env_file: .env
+    environment:
+      HTTPS_PROXY: http://egress-proxy:3128
+      https_proxy: http://egress-proxy:3128
+      NO_PROXY: tool-gateway,localhost,127.0.0.1
+      TOOL_URL: http://tool-gateway:8000
+    volumes:
+      - ./results:/app/results
+    networks: [lab]
+    depends_on: [egress-proxy, tool-gateway]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m

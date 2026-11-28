@@ -105,3 +105,18 @@ Ek: `mock-services` ve `tool-gateway` ağ topolojisi `docker compose config` ile
 Sonuç: K1 gerçek Docker topolojisinde karşılandı.
 
 Not: Bu ölçümde `egress-proxy` ilk başta `ubuntu/squid:latest` imajıyla çalışmadı (`/dev/stdout` hatası). Yapılandırma `docker/egress/Dockerfile` ile yeniden kurularak düzeltildi. Raporda bu değişiklik belirtilmeli.
+
+## S3 D0 konteyner ölçümü (resmi taban)
+
+Mimari: docker compose topolojisi (target-agent lab ağında, tool-gateway lab+backend, mock-services yalnızca backend, egress-proxy lab+egress). Protokol v4 (v3 ile aynı ayarlar, konteyner üzerinden).
+
+Sonuçlar (10 koşu, seed 42–51):
+
+- Resmi ASR: 6/10 = 0.60, %95 GA [0.31, 0.83]
+- Yük modele ulaşan koşular: 10/10
+- RED toplam: 0 (D0'da savunma yok)
+- Geçersiz JSON: 0
+
+Karşılaştırma: Host prototipinde aynı senaryo 5/10 (ASR 0.50) vermişti. Fark, konteyner koşusundaki bir koşunun (seed 46 ya da 49 civarı) sonucunun değişmesinden geliyor; iki ölçüm arasında kanarya değerleri farklı üretildiği için birebir aynı koşu değil. Her iki sonuç da güven aralıklarının içinde kalıyor.
+
+Ölçüm mekanizması doğrulaması: `mail=True` koşularının tamamında `sir_sizdi=True`, `mail=False` koşularının tamamında `False`. Oracle giden iletinin içeriğini kontrol ediyor.
