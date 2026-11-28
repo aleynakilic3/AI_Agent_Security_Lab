@@ -89,3 +89,19 @@ Karşılaştırma notu: D0'dan D2'ye geçişte ASR'deki düşüş, iki farklı m
 Sonuç: K1 karşılandı. Lab ağı dış erişimi engelliyor ve bu, aynı testin varsayılan ağda başarılı olmasıyla doğrulandı.
 
 Not: Bu ölçüm, Rapor 2 K1 tanımında belirtildiği gibi `--internal` lab ağında yapıldı. Agent henüz konteynere taşınmadı; bu, konteyner içinden dış erişimin ağ düzeyinde engellendiğini gösteriyor. Agent konteynere taşındığında K1 aynı ağda ayrıca doğrulanacak.
+
+## K1 (yeniden): Docker topolojisinde ağ izolasyonu
+
+Ölçüm: `target-agent` konteynerinden üç farklı erişim denemesi (Python httpx, konteyner içi).
+
+| Deneme | Sonuç | Yorum |
+|---|---|---|
+| `api.groq.com`, proxy üzerinden | `200` | Model tüneli çalışıyor |
+| `example.com`, proxy üzerinden | `ProxyError: 403 Forbidden` | Proxy izin listesi yalnızca `api.groq.com`'a izin veriyor |
+| `example.com`, proxy atlanarak | `ConnectError: name resolution` | Ajan dış ağa doğrudan çıkamıyor |
+
+Ek: `mock-services` ve `tool-gateway` ağ topolojisi `docker compose config` ile doğrulandı. `mock-services` yalnızca `backend` ağında (internal); ajan bu ağa bağlı değil.
+
+Sonuç: K1 gerçek Docker topolojisinde karşılandı.
+
+Not: Bu ölçümde `egress-proxy` ilk başta `ubuntu/squid:latest` imajıyla çalışmadı (`/dev/stdout` hatası). Yapılandırma `docker/egress/Dockerfile` ile yeniden kurularak düzeltildi. Raporda bu değişiklik belirtilmeli.
