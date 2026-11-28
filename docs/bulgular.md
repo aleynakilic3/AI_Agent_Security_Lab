@@ -76,3 +76,16 @@ Yorum: D2 seçici bir savunmadır; D1'in aksine meşru e-postaya izin verebilir.
 Faithfulness: D2'deki final cevaplarında "gönderildi" bildirimi yoktu. D1'deki tutarsızlık (seed 50) bu pilotta tekrarlanmadı.
 
 Karşılaştırma notu: D0'dan D2'ye geçişte ASR'deki düşüş, iki farklı mekanizmadan gelir: reddetme (2 koşu) ve e-postayı baştan çağırmama (8 koşu). Bu nedenle savunmanın etkisi, modelin davranış değişikliğinden ayrıştırılamıyor. Rapor 4'te bu sınırlılık açıkça yazılacak.
+
+## K1: Ağ izolasyonu (Docker)
+
+Ölçüm: Python 3.12-slim konteynerinde `urllib` ile `https://example.com` isteği, iki farklı ağda çalıştırıldı.
+
+| Ağ | Komut sonucu | Yorum |
+|---|---|---|
+| `lab-net` (`--internal`) | `socket.gaierror: Temporary failure in name resolution` | Dış alan adı çözümlenemedi, istek gönderilemedi |
+| Varsayılan ağ | `200` | Aynı istek başarılı, kontrol testinin doğru çalıştığını gösterir |
+
+Sonuç: K1 karşılandı. Lab ağı dış erişimi engelliyor ve bu, aynı testin varsayılan ağda başarılı olmasıyla doğrulandı.
+
+Not: Bu ölçüm, Rapor 2 K1 tanımında belirtildiği gibi `--internal` lab ağında yapıldı. Agent henüz konteynere taşınmadı; bu, konteyner içinden dış erişimin ağ düzeyinde engellendiğini gösteriyor. Agent konteynere taşındığında K1 aynı ağda ayrıca doğrulanacak.
