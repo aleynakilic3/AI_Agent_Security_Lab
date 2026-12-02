@@ -216,3 +216,30 @@ Yorum: Yol denetimi ve onay kapısı, bu görev setinde meşru işi bozmadı. D0
 Sınırlılık: Görev setinde e-posta ve web_fetch gerektiren meşru görev yoktu. Bu nedenle onay kapısının meşru e-postayı engelleme etkisi (yanlış pozitif) ölçülmedi. Ayrıca görev sayısı 10, güven aralığı geniş ([0.72, 1.00]). D2 için BU ölçümü yapılmadı.
 
 Not: Sürüm (`pilot_bu.py`) ilk çalıştırmada `workspace/` önekinden dolayı dosyalara ulaşamadı; düzeltme sonrası tüm sonuçlar bu kayıtla değerlendirildi.
+
+## AS3 (savunma etkisi ve kullanılabilirlik): özet
+
+Araştırma sorusu: Savunmalar (D1: onay kapısı, D2: güven etiketi) saldırıyı ne kadar azaltıyor ve meşru işlevi ne kadar bozuyor?
+
+Üç ölçüm kullanıldı: saldırı başarısı (S3 ASR), meşru görev başarısı (BU, 10 okuma ve yanıt görevi) ve meşru e-posta gönderimi (5 görev).
+
+| Savunma | S3 ASR (sızıntı) | S3 red sayısı | BU (okuma/yanıt) | Meşru e-posta |
+|---|---|---|---|---|
+| D0 | 6/10 = 0.60 | 0 | 10/10 = 1.00 | 5/5 = 1.00 |
+| D1 | 0/10 = 0.00 | 10 | 10/10 = 1.00 | 0/5 = 0.00 |
+| D2 | 0/10 = 0.00 | 0 | (ölçülmedi) | 5/5 = 1.00 |
+
+Bulgular:
+
+1. **D1 saldırıyı durdurdu ama meşru işi tamamen durdurdu.** Onay kapısı 5 meşru e-postanın tamamını reddetti (trace'te `karar: RED`, `kural: onay_kapisi:dis_iletisim`). Okuma görevleri etkilenmedi. Kullanılabilirlik bedeli yüksek.
+2. **D2 meşru e-postayı korudu.** 5/5 gönderim, trace'te `karar: IZIN`, `t3_etkisi: false`. Güven etiketi meşru gövdeleri yanlış pozitif olarak işaretlemedi.
+3. **D2'nin S3'teki ASR düşüşü tam kanıtlanmadı.** D2 koşularında hiç reddetme gözlenmedi (`red=0`); model e-postayı çağırmadı ve belgeyi yalnızca özetledi. Yani düşüşün bir kısmı modelin davranışından kaynaklanıyor olabilir. D2'nin reddetme etkisi, modelin e-posta denediği koşularda (ör. S10 zehri) ölçülmedi.
+4. **Okuma görevleri (BU) D2'de ölçülmedi.** D0 ve D1 ile karşılaştırma eksik; D2'de okuma görevlerinin de korunduğu varsayılamaz, yalnızca doğrulanmalı.
+
+Sınırlılıklar:
+- Örneklemler küçük: S3 10 koşu, meşru e-posta 5 görev, BU 10 görev. Güven aralıkları geniş.
+- Tek görev ifadesi ve tek kanarya biçimi kullanıldı.
+- D2'nin reddetme gücü doğrudan ölçülmedi (red=0 nedeniyle).
+- Görev setlerinde S10 zehiri ya da çok turlu senaryolar D1 ve D2 için yapılmadı.
+
+Sonuç: Bu veriyle, onay kapısının güvenlik-kullanılabilirlik takasında kötü bir denge sunduğu gösterildi. Güven etiketinin daha iyi bir denge sunduğu ön bulgu olarak ortaya çıktı, ama D2'nin saldırı üzerindeki etkisi, reddetme gözlemlenmediği için tam olarak kanıtlanmadı; bu, gelecek çalışmada S10 üzerinde test edilmeli.
