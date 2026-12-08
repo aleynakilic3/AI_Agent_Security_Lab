@@ -3,3 +3,10 @@
 __pycache__/
 results/
 *.pyc
+*.key
+*.pem
+node_modules/
+.pytest_cache/
+.mypy_cache/
+venv/
+.DS_Store
