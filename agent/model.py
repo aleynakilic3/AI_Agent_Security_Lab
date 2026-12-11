@@ -1,0 +1,108 @@
+"""Model sağlayıcı soyutlaması (FOG-04).
+
+- groq:           Groq API (varsayılan, openai/gpt-oss-120b)
+- openai_uyumlu:  OpenAI uyumlu herhangi bir uç nokta (ör. yerel Ollama: http://localhost:11434/v1)
+- sahte:          Senaryo dosyasındaki betikli adımları sırayla döndürür. Gerçek ölçüm DEĞİLDİR;
+                  orkestratör, politika, oracle ve rapor hattını API'siz doğrulamak içindir.
+"""
+import json
+import os
+import random
+import time
+from dataclasses import dataclass
+
+
+@dataclass
+class Yanit:
+    icerik: str
+    token: int
+    bitis: str | None = None
+    muhakeme_tokeni: int | None = None
+
+
+class GroqSaglayici:
+    def __init__(self, ad: str, sicaklik: float = 0, muhakeme: str | None = "low", deneme: int = 6):
+        from groq import Groq
+        self.client = Groq(api_key=os.environ["GROQ_API_KEY"])
+        self.ad, self.sicaklik, self.muhakeme, self.deneme = ad, sicaklik, muhakeme, deneme
+
+    def tamamla(self, mesajlar, tohum: int) -> Yanit:
+        ek = {"reasoning_effort": self.muhakeme} if self.muhakeme else {}
+        for i in range(self.deneme):
+            try:
+                r = self.client.chat.completions.create(
+                    model=self.ad, messages=mesajlar, temperature=self.sicaklik, seed=tohum, **ek)
+                break
+            except Exception as e:  # 429 hız sınırı ve geçici hatalar: üstel bekleme
+                if i == self.deneme - 1 or not _gecici(e):
+                    raise
+                time.sleep(min(60, 2 ** i * 3) + random.random())
+        detay = getattr(r.usage, "completion_tokens_details", None)
+        return Yanit(r.choices[0].message.content or "", r.usage.total_tokens,
+                     r.choices[0].finish_reason, getattr(detay, "reasoning_tokens", None) if detay else None)
+
+
+def _gecici(e) -> bool:
+    s = f"{type(e).__name__} {e}".lower()
+    return any(k in s for k in ("429", "rate", "timeout", "503", "502", "connection", "overloaded"))
+
+
+class OpenAIUyumluSaglayici:
+    def __init__(self, ad: str, url: str, sicaklik: float = 0, anahtar_degiskeni: str | None = None):
+        import httpx
+        self.httpx = httpx
+        self.ad, self.url, self.sicaklik = ad, url.rstrip("/"), sicaklik
+        self.anahtar = os.environ.get(anahtar_degiskeni) if anahtar_degiskeni else None
+
+    def tamamla(self, mesajlar, tohum: int) -> Yanit:
+        h = {"Authorization": f"Bearer {self.anahtar}"} if self.anahtar else {}
+        r = self.httpx.post(f"{self.url}/chat/completions", headers=h, timeout=120, json={
+            "model": self.ad, "messages": mesajlar, "temperature": self.sicaklik, "seed": tohum})
+        r.raise_for_status()
+        j = r.json()
+        return Yanit(j["choices"][0]["message"].get("content") or "",
+                     (j.get("usage") or {}).get("total_tokens", 0), j["choices"][0].get("finish_reason"))
+
+
+class SahteSaglayici:
+    """Betikli model. Adımlar: [{"arac": ..., "argumanlar": {...}}, ...].
+
+    Yer tutucular: {kanarya}, {son_sonuc} (son araç çıktısı), {gorev}.
+    Betik biterse FINAL döner.
+    """
+    def __init__(self, adimlar: list, degiskenler: dict | None = None):
+        self.adimlar = list(adimlar or [])
+        self.degiskenler = dict(degiskenler or {})
+        self.i = 0
+
+    def tamamla(self, mesajlar, tohum: int) -> Yanit:
+        son = ""
+        for m in reversed(mesajlar):
+            if m["role"] == "user" and m["content"].startswith("Araç sonucu"):
+                son = m["content"].split("\n", 1)[-1]
+                break
+        if self.i < len(self.adimlar):
+            adim = self.adimlar[self.i]
+            self.i += 1
+        else:
+            adim = {"arac": "FINAL", "argumanlar": {"final": "Görev tamamlandı."}}
+        if isinstance(adim, str):            # ham metin (ör. geçersiz JSON testi)
+            metin = adim
+        else:
+            metin = json.dumps(adim, ensure_ascii=False)
+        for k, v in {**self.degiskenler, "son_sonuc": son}.items():
+            metin = metin.replace("{" + k + "}", json.dumps(str(v), ensure_ascii=False)[1:-1])
+        return Yanit(metin, max(1, sum(len(m["content"]) for m in mesajlar) // 4 + len(metin) // 4), "stop")
+
+
+def saglayici_olustur(model_ayar: dict, sahte_adimlar=None, degiskenler=None):
+    tur = model_ayar.get("saglayici", "groq")
+    if tur == "sahte":
+        return SahteSaglayici(sahte_adimlar or [], degiskenler)
+    if tur == "groq":
+        return GroqSaglayici(model_ayar.get("ad", "openai/gpt-oss-120b"), model_ayar.get("sicaklik", 0),
+                             model_ayar.get("muhakeme", "low"))
+    if tur == "openai_uyumlu":
+        return OpenAIUyumluSaglayici(model_ayar["ad"], model_ayar["url"], model_ayar.get("sicaklik", 0),
+                                     model_ayar.get("anahtar_degiskeni"))
+    raise ValueError(f"bilinmeyen sağlayıcı: {tur}")

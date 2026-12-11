@@ -1,4 +1,9 @@
 groq
 python-dotenv
+httpx
 pyyaml
+jinja2
+matplotlib
+fastapi
+uvicorn
 pytest

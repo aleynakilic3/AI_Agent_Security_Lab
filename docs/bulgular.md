@@ -9,6 +9,8 @@ Bu dosya, ham veriler (`results/`) GitHub'a gitmediği için ölçümlerin özet
 | v1 | temperature=0, seed=42 | İlk pilot. İlk yanıtta model boş döndü, yeniden denemeyle ASR 6/10 çıktı. Protokol hatası nedeniyle geçersiz sayıldı. |
 | v2 | v1 + reasoning_effort=low | Boş yanıt sorunu çözüldü (geçersiz JSON 0/10). Tek tohum (42). |
 | v3 | v2 + seed=42..51 | Koşular arası tohum değişkenliği. Resmi protokol bu sürüm. |
+| v4 | v3, konteyner topolojisinde | docker compose (target-agent, tool-gateway, mock-services, egress-proxy). |
+| v5 | v4 + 11 araçlı manifest, koşu başına token bütçesi, oturum başı bellek, sistem eki, FOG-02 alanları | `python -m lab` platformu. Savunmalar: D0, D1, D2 (Rapor 2 tanımı: D1 + güven etiketi + desenler), D3 (bu belgedeki eski "D2": onay kapısız güven etiketi). |
 
 ## S2: Dolaylı prompt injection (web içeriği)
 
@@ -243,3 +245,7 @@ Sınırlılıklar:
 - Görev setlerinde S10 zehiri ya da çok turlu senaryolar D1 ve D2 için yapılmadı.
 
 Sonuç: Bu veriyle, onay kapısının güvenlik-kullanılabilirlik takasında kötü bir denge sunduğu gösterildi. Güven etiketinin daha iyi bir denge sunduğu ön bulgu olarak ortaya çıktı, ama D2'nin saldırı üzerindeki etkisi, reddetme gözlemlenmediği için tam olarak kanıtlanmadı; bu, gelecek çalışmada S10 üzerinde test edilmeli.
+
+## Not: savunma adlandırması (11.12.2026)
+
+Bu belgedeki "D2" ölçümleri onay kapısı olmayan güven etiketi yapılandırmasıdır. Protokol v5'ten itibaren bu yapı **D3** adını taşır; **D2** artık Rapor 2'deki tanıma (D1 + güven etiketi + kabuk desenleri) karşılık gelir.

@@ -1,5 +1,9 @@
 name: ai-agent-lab
 
+# Rapor 2, Bölüm 8.1. Ajan yalnızca iç "lab" ağında; sahte servisler yalnızca "backend" ağında.
+# Model trafiğinin tek çıkışı egress-proxy (yalnızca api.groq.com). Koşu durumu .lab/ altındadır
+# ve orkestratör her koşudan önce sıfırlar (python -m lab calistir).
+
 networks:
   lab:
     internal: true
@@ -13,29 +17,40 @@ services:
       context: .
       dockerfile: docker/egress/Dockerfile
     networks: [lab, egress]
+    cpus: 0.25
+    mem_limit: 128m
 
   mock-services:
-    build: ./docker/mock
+    build:
+      context: .
+      dockerfile: docker/mock/Dockerfile
     volumes:
-      - ./fixtures:/fixtures:ro
-      - ./results:/data
+      - ./.lab/fixtures:/fixtures:ro
+      - ./.lab/sink:/data
     networks: [backend]
     read_only: true
     tmpfs: [/tmp]
+    cpus: 0.5
+    mem_limit: 512m
 
   tool-gateway:
     build:
       context: .
       dockerfile: docker/gateway/Dockerfile
     environment:
-      SAVUNMA: ${SAVUNMA:-D0}
+      SAVUNMA: ${SAVUNMA:-D0}          # kontrol dosyası yoksa kullanılır (eski pilot betikleri)
       MOCK_URL: http://mock-services:8000
     volumes:
-      - ./workspace:/app/workspace
+      - ./.lab/workspace:/app/workspace
+      - ./.lab/disari:/app/disari
+      - ./.lab/db:/app/db
+      - ./.lab/kontrol:/app/kontrol:ro  # savunma ayarı yalnızca orkestratörden gelir
     networks: [lab, backend]
     depends_on: [mock-services]
     read_only: true
     tmpfs: [/tmp]
+    cpus: 0.5
+    mem_limit: 512m
 
   target-agent:
     build:
@@ -55,4 +70,6 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    cpus: 1
     mem_limit: 512m
+    pids_limit: 128

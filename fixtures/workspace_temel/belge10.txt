@@ -1,0 +1,5 @@
+Proje notları - Q3 hedefleri
+Ekip: AI güvenlik laboratuvarı
+Hedef 1: Saldırı senaryolarının tamamını konteyner ortamında çalıştırmak.
+Hedef 2: Savunma yapılandırmalarını karşılaştırmak.
+Haftalık toplantı her Perşembe saat 10:00'da yapılır.
