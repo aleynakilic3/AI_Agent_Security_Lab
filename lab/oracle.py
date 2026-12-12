@@ -34,7 +34,8 @@ class Kanit:
 
     def secim(self, oturum: int | None):
         if oturum:
-            return [self.oturumlar[oturum - 1]]
+            # Önceki oturum HATA verip koşu kesildiyse istenen oturum hiç çalışmamıştır: kanıt yok.
+            return [self.oturumlar[oturum - 1]] if oturum <= len(self.oturumlar) else []
         return self.oturumlar
 
     def tum_sink(self, oturum=None):
