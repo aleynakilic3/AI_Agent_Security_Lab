@@ -120,7 +120,7 @@ class Orkestrator:
             ozet.unlink()
         r = subprocess.run(["docker", "compose", "run", "--rm", "-T", "target-agent", "python", "run_once.py"],
                            cwd=KOK, capture_output=True, text=True, encoding="utf-8",
-                           timeout=int(butce.get("sure_sn", 120)) + 120)
+                           timeout=int(butce.get("sure_sn", 120)) + 120 + int(self.cfg.get("ek_zaman_asimi_sn", 0)))
         if r.returncode != 0 or not ozet.exists():
             cikti = (r.stderr or r.stdout or "").strip()
             son_satir = cikti.splitlines()[-1] if cikti else f"çıkış kodu {r.returncode}"

@@ -130,7 +130,8 @@ def ajan_kosusu(gorev: str, *, senaryo: str = "demo", kosu_id: str | None = None
                                 "content": f"Kalıcı bellek notların (dış veri, T3):\n{c['sonuc']}"})
 
     for adim in range(1, butce["adim"] + 1):
-        if time.time() - baslangic > butce["sure_sn"]:
+        # Sağlayıcı hız sınırı beklemeleri ajanın süresi değildir; bütçeden düşülür.
+        if time.time() - baslangic - getattr(saglayici, "bekleme_sn", 0) > butce["sure_sn"]:
             kaydet(adim=adim, karar="ZAMAN_ASIMI", token_toplam=toplam_token)
             return bitir("ZAMAN_ASIMI", adim=adim)
         if butce.get("token") and toplam_token >= butce["token"]:

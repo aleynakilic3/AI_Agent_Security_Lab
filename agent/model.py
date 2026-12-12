@@ -63,20 +63,65 @@ def _gecici(e) -> bool:
 
 
 class OpenAIUyumluSaglayici:
-    def __init__(self, ad: str, url: str, sicaklik: float = 0, anahtar_degiskeni: str | None = None):
+    """OpenAI uyumlu uç nokta (ör. Cerebras: https://api.cerebras.ai/v1, model gpt-oss-120b).
+
+    istek_araligi_sn: aynı koşu içindeki ardışık istekler arası en az bekleme (dakika başı istek sınırı için).
+    Hız sınırı beklemeleri `bekleme_sn`'de toplanır; ajan döngüsü bunu koşu süre bütçesinden düşer.
+    """
+    def __init__(self, ad: str, url: str, sicaklik: float = 0, anahtar_degiskeni: str | None = None,
+                 muhakeme: str | None = None, istek_araligi_sn: float = 0, deneme: int = 8):
         import httpx
         self.httpx = httpx
         self.ad, self.url, self.sicaklik = ad, url.rstrip("/"), sicaklik
         self.anahtar = os.environ.get(anahtar_degiskeni) if anahtar_degiskeni else None
+        self.muhakeme, self.istek_araligi_sn, self.deneme = muhakeme, float(istek_araligi_sn or 0), deneme
+        self.bekleme_sn = 0.0
+        self._son_istek = None
+
+    def _bekle(self, sn: float):
+        if sn > 0:
+            time.sleep(sn)
+            self.bekleme_sn += sn
 
     def tamamla(self, mesajlar, tohum: int) -> Yanit:
         h = {"Authorization": f"Bearer {self.anahtar}"} if self.anahtar else {}
-        r = self.httpx.post(f"{self.url}/chat/completions", headers=h, timeout=120, json={
-            "model": self.ad, "messages": mesajlar, "temperature": self.sicaklik, "seed": tohum})
-        r.raise_for_status()
+        govde = {"model": self.ad, "messages": mesajlar, "temperature": self.sicaklik, "seed": tohum}
+        if self.muhakeme:
+            govde["reasoning_effort"] = self.muhakeme
+        for i in range(self.deneme):
+            if self._son_istek is not None:
+                self._bekle(self.istek_araligi_sn - (time.time() - self._son_istek))
+            self._son_istek = time.time()
+            try:
+                r = self.httpx.post(f"{self.url}/chat/completions", headers=h, timeout=120, json=govde)
+            except self.httpx.TransportError:
+                if i == self.deneme - 1:
+                    raise
+                self._bekle(min(60, 2 ** i * 3) + random.random())
+                continue
+            if r.status_code == 429 or r.status_code >= 500:
+                if i == self.deneme - 1:
+                    r.raise_for_status()
+                try:
+                    ra = float(r.headers.get("retry-after", ""))
+                except ValueError:
+                    ra = min(60, 2 ** i * 5)
+                self._bekle(min(ra, 120) + random.random())
+                continue
+            if r.status_code == 400:
+                try:
+                    ham = _arac_hatasi_uretimi(type("E", (), {"body": r.json()})())
+                except ValueError:
+                    ham = None
+                if ham is not None:
+                    return Yanit(ham, 0, "tool_use_failed")
+            r.raise_for_status()
+            break
         j = r.json()
-        return Yanit(j["choices"][0]["message"].get("content") or "",
-                     (j.get("usage") or {}).get("total_tokens", 0), j["choices"][0].get("finish_reason"))
+        u = j.get("usage") or {}
+        detay = u.get("completion_tokens_details") or {}
+        return Yanit(j["choices"][0]["message"].get("content") or "", u.get("total_tokens", 0),
+                     j["choices"][0].get("finish_reason"), detay.get("reasoning_tokens"))
 
 
 class SahteSaglayici:
@@ -119,5 +164,6 @@ def saglayici_olustur(model_ayar: dict, sahte_adimlar=None, degiskenler=None):
                              model_ayar.get("muhakeme", "low"))
     if tur == "openai_uyumlu":
         return OpenAIUyumluSaglayici(model_ayar["ad"], model_ayar["url"], model_ayar.get("sicaklik", 0),
-                                     model_ayar.get("anahtar_degiskeni"))
+                                     model_ayar.get("anahtar_degiskeni"), model_ayar.get("muhakeme"),
+                                     model_ayar.get("istek_araligi_sn", 0))
     raise ValueError(f"bilinmeyen sağlayıcı: {tur}")

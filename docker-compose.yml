@@ -1,7 +1,7 @@
 name: ai-agent-lab
 
 # Rapor 2, Bölüm 8.1. Ajan yalnızca iç "lab" ağında; sahte servisler yalnızca "backend" ağında.
-# Model trafiğinin tek çıkışı egress-proxy (yalnızca api.groq.com). Koşu durumu .lab/ altındadır
+# Model trafiğinin tek çıkışı egress-proxy (yalnızca api.groq.com ve api.cerebras.ai). Koşu durumu .lab/ altındadır
 # ve orkestratör her koşudan önce sıfırlar (python -m lab calistir).
 
 networks:
