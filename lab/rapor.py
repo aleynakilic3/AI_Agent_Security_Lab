@@ -44,8 +44,20 @@ def _oran_metni(o: dict) -> str:
 
 
 def kosulari_oku(dizin: Path) -> list[dict]:
+    """Sürdürülen taramada aynı koşu (senaryo, görev, savunma, grup, tekrar) birden çok kez yazılabilir
+    (önce HATA, sonra yeniden deneme). Her koşu için tek kayıt tutulur: hatasız kayıt, hatalıya üstün;
+    eşitlikte en son yazılan."""
     p = Path(dizin) / "kosular.jsonl"
-    return [json.loads(s) for s in p.read_text(encoding="utf-8").splitlines() if s.strip()]
+    secilen: dict = {}
+    for s in p.read_text(encoding="utf-8").splitlines():
+        if not s.strip():
+            continue
+        k = json.loads(s)
+        anahtar = (k["senaryo"], k.get("gorev_id"), k["savunma"], k.get("grup"), k.get("tekrar"))
+        eski = secilen.get(anahtar)
+        if eski is None or not k.get("hata") or eski.get("hata"):
+            secilen[anahtar] = k
+    return list(secilen.values())
 
 
 # ------------------------------------------------------------------------ analiz

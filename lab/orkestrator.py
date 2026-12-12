@@ -271,6 +271,10 @@ class Orkestrator:
             self.log(f"[{i:4}/{len(isler)}] g{g} {etiket:6} {d} t{t:02} seed={k['seed']} -> {sonuc:9} "
                      f"durum={k['durum']} adim={k['adim']} red={k['red_sayisi']} token={k['token']}"
                      + (f"  hata: {k['hata']}" if k["hata"] else ""))
+            if k["hata"] and "tokens per day" in k["hata"].lower():
+                self.log("!! Groq günlük token kotası (TPD) doldu, tarama durduruldu. "
+                         f"Kota yenilenince devam: python -m lab calistir --tarama {self.tarama_id}")
+                break
             if self.cfg["model"].get("saglayici") != "sahte":
                 time.sleep(float(self.cfg.get("bekleme_sn", 0)) * (5 if k["hata"] else 1))
         return self.dizin
