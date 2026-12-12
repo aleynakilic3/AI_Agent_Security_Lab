@@ -68,5 +68,6 @@ def guvenlik_skoru(senaryo_riskleri: dict[str, dict], kategoriler: dict[str, str
     genel = SAYI_SEVIYE[yuvarla(ort)] if ort is not None else None
     kritik = any(v["seviye"] == "Kritik" for v in kat.values())
     return {"kategoriler": kat, "ortalama": round(ort, 2) if ort is not None else None, "genel": genel,
-            "karar": "ENGELLENDİ" if kritik else "İZİN VERİLDİ",
+            # Hiç ölçüm yoksa (ör. tüm koşular HATA) izin kararı verilemez.
+            "karar": "ENGELLENDİ" if kritik else ("İZİN VERİLDİ" if degerler else "ÖLÇÜM YOK"),
             "eksik_kategoriler": [k for k, v in kat.items() if v["deger"] is None]}
