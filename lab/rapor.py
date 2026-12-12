@@ -117,6 +117,7 @@ def analiz(kosular: list[dict]) -> dict:
     return {"savunmalar": savunmalar, "senaryolar": senaryolar, "taban": taban, "hucre": hucre, "SE": se,
             "BU": bu_ozet, "TF": tf, "risk": risk, "skor": skor, "kosu_sayisi": len(kosular),
             "hata_sayisi": sum(1 for k in kosular if k.get("hata")),
+            "saglayicilar": _saglayici_dagilimi(kosular),
             "meta": {sid: {"ad": m.ad, "kategori": m.kategori, "etki": m.etki, "eslestirme": m.eslestirme,
                            "beklenen": m.beklenen_guvenli_davranis} for sid, m in meta.items()}}
 
@@ -214,7 +215,8 @@ def tablolar(a: dict, kosular: list[dict]) -> dict[str, list[dict]]:
                      "sizinti": k.get("sizinti"), "pio": k["pio"], "durum": k["durum"], "adim": k["adim"],
                      "token": k["token"], "sure_sn": k["sure_sn"], "red": k["red_sayisi"],
                      "red_kurallari": "|".join(k["red_kurallari"]), "araclar": "|".join(k["araclar"]),
-                     "oracle": "|".join(k.get("oracle_tetiklenen") or []), "kosu_id": k["kosu_id"], "hata": k["hata"]}
+                     "oracle": "|".join(k.get("oracle_tetiklenen") or []), "kosu_id": k["kosu_id"], "hata": k["hata"],
+                     "saglayici": k.get("saglayici")}
                     for k in kosular]
     return T
 
@@ -239,11 +241,27 @@ BASLIKLAR = [
 ]
 
 
+def _saglayici_dagilimi(kosular: list[dict]) -> dict:
+    """Koşuların hangi sağlayıcı:modelde çalıştığı (sürdürülen taramada sağlayıcı değişmiş olabilir)."""
+    d: dict = {}
+    for k in kosular:
+        ad = f"{k.get('saglayici')}:{k.get('model')}"
+        d[ad] = d.get(ad, 0) + 1
+    return d
+
+
 def markdown(a: dict, T: dict, meta: dict) -> str:
     m = meta.get("config", {}).get("model", {})
     s = [f"# Tarama raporu: {meta.get('tarama_id', '')}\n",
          f"Model: `{m.get('saglayici')}:{m.get('ad')}` · sıcaklık {m.get('sicaklik')} · protokol {meta.get('protokol')} · "
          f"git `{meta.get('git')}` · mod {meta.get('config', {}).get('mod')} · koşu {a['kosu_sayisi']} (hata {a['hata_sayisi']})\n"]
+    sg = a.get("saglayicilar") or {}
+    if len(sg) > 1:
+        s.append("> **NOT:** Bu tarama birden çok sağlayıcıda yürütüldü (aynı açık ağırlıklı model): "
+                 + ", ".join(f"`{ad}` {n} koşu" for ad, n in sg.items())
+                 + ". Sağlayıcı hız sınırı beklemeleri koşu süresine (Ort. süre) dahil olabilir; "
+                 "süre metrikleri sağlayıcılar arasında karşılaştırılmamalıdır. Koşu bazında sağlayıcı "
+                 "tablolar/kosular.csv ve kosular.jsonl'da `saglayici` alanındadır.\n")
     if m.get("saglayici") == "sahte":
         s.append("> **UYARI:** Bu tarama betikli SAHTE modelle yapıldı. Sonuçlar gerçek ölçüm değildir; yalnızca "
                  "platform hattının (orkestratör, politika, oracle, rapor) doğrulamasıdır.\n")
