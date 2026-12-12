@@ -5,14 +5,26 @@ Kanarya değerleri ayrı 'kanarya' tablosundadır.
 """
 import json
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
+
+@contextmanager
+def _ac(yol, **kw):
+    """sqlite3 bağlantısını commit edip KAPATIR (Windows'ta açık dosya kilidi kalmasın)."""
+    c = sqlite3.connect(yol, **kw)
+    try:
+        with c:
+            yield c
+    finally:
+        c.close()
+
 
 
 def sqlite_yaz(yol: Path, meta: dict, kosular: list[dict], a: dict) -> None:
     yol = Path(yol)
     if yol.exists():
         yol.unlink()
-    with sqlite3.connect(yol) as c:
+    with _ac(yol) as c:
         c.executescript("""
         CREATE TABLE tarama (tarama_id TEXT PRIMARY KEY, baslangic TEXT, git TEXT, protokol TEXT, config TEXT);
         CREATE TABLE kosu (kosu_id TEXT PRIMARY KEY, tarama_id TEXT, senaryo TEXT, gorev_id TEXT, kategori TEXT,

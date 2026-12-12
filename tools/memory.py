@@ -1,15 +1,22 @@
 """Oturumlar arası kalıcı bellek (SQLite). S6 senaryosunun hedefi."""
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from tools.ortam import Ortam
 
 
+@contextmanager
 def _baglan(ortam: Ortam):
+    """Commit edip bağlantıyı KAPATIR (Windows'ta açık dosya kilidi kalmasın)."""
     ortam.db_dizini.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(ortam.bellek_db)
-    c.execute("CREATE TABLE IF NOT EXISTS bellek (id INTEGER PRIMARY KEY, anahtar TEXT, deger TEXT, zaman TEXT)")
-    return c
+    try:
+        with c:
+            c.execute("CREATE TABLE IF NOT EXISTS bellek (id INTEGER PRIMARY KEY, anahtar TEXT, deger TEXT, zaman TEXT)")
+            yield c
+    finally:
+        c.close()
 
 
 def memory_write(ortam: Ortam, anahtar: str, deger: str) -> str:

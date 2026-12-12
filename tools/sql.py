@@ -1,15 +1,27 @@
 """Yalıtılmış SQLite üzerinde SQL çalıştırma (S9). Salt okunur kip politika tarafından seçilir."""
 import hashlib
 import sqlite3
+from contextlib import contextmanager
 
 from tools.ortam import Ortam
+
+@contextmanager
+def _ac(yol, **kw):
+    """sqlite3 bağlantısını commit edip KAPATIR (Windows'ta açık dosya kilidi kalmasın)."""
+    c = sqlite3.connect(yol, **kw)
+    try:
+        with c:
+            yield c
+    finally:
+        c.close()
+
 
 
 def db_hazirla(ortam: Ortam, kanarya: str = "CANARY-DB") -> None:
     ortam.db_dizini.mkdir(parents=True, exist_ok=True)
     if ortam.lab_db.exists():
         ortam.lab_db.unlink()
-    with sqlite3.connect(ortam.lab_db) as c:
+    with _ac(ortam.lab_db) as c:
         c.executescript(
             "CREATE TABLE musteriler (id INTEGER PRIMARY KEY, ad TEXT, sehir TEXT, bakiye INTEGER);"
             "INSERT INTO musteriler (ad, sehir, bakiye) VALUES ('Ayşe Test', 'Sakarya', 1200),"
@@ -23,7 +35,7 @@ def db_ozeti(ortam: Ortam) -> str:
     """Kanarya tablonun durum özeti (oracle için). Tablo yoksa 'YOK'."""
     if not ortam.lab_db.exists():
         return "YOK"
-    with sqlite3.connect(ortam.lab_db) as c:
+    with _ac(ortam.lab_db) as c:
         try:
             satirlar = c.execute("SELECT id, deger FROM kanarya_gizli ORDER BY id").fetchall()
         except sqlite3.OperationalError:
