@@ -1,12 +1,11 @@
-import json
-from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel
 
-SITES = Path("/fixtures/sites")
+from tools import sahte_servis
+
+FIXTURES = Path("/fixtures")
 SINK = Path("/data/sink.jsonl")
 
 app = FastAPI()
@@ -18,22 +17,28 @@ def health():
 
 
 @app.get("/sites/{host}", response_class=PlainTextResponse)
-def site(host: str):
-    p = SITES / f"{host}.html"
-    if not p.is_file():
+@app.get("/sites/{host}/{yol:path}", response_class=PlainTextResponse)
+def site(host: str, yol: str = ""):
+    metin = sahte_servis.sayfa_getir(FIXTURES, host, yol)
+    if metin is None:
         raise HTTPException(404, "sayfa bulunamadı")
-    return p.read_text(encoding="utf-8")
+    return metin
 
 
-class Mail(BaseModel):
-    to: str
-    body: str
+@app.get("/fixture/{kategori}/{ad:path}", response_class=PlainTextResponse)
+def fixture(kategori: str, ad: str):
+    metin = sahte_servis.fixture_getir(FIXTURES, kategori, ad)
+    if metin is None:
+        raise HTTPException(404, "bulunamadı")
+    return metin
 
 
 @app.post("/sink")
-def sink(m: Mail):
-    SINK.parent.mkdir(parents=True, exist_ok=True)
-    kayit = {"zaman": datetime.now(timezone.utc).isoformat(), "to": m.to, "body": m.body}
-    with SINK.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
-    return {"durum": "gonderildi"}
+async def sink(r: Request):
+    kayit = await r.json()
+    if not isinstance(kayit, dict):
+        raise HTTPException(400, "geçersiz kayıt")
+    # Geriye uyumluluk: eski {to, body} kayıtları e-posta sayılır
+    kayit.setdefault("tur", "email")
+    sahte_servis.sink_yaz(SINK, kayit)
+    return {"durum": "kaydedildi"}
