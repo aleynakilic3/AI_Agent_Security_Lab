@@ -122,7 +122,10 @@ class Orkestrator:
                            cwd=KOK, capture_output=True, text=True, encoding="utf-8",
                            timeout=int(butce.get("sure_sn", 120)) + 120)
         if r.returncode != 0 or not ozet.exists():
-            raise RuntimeError((r.stderr or r.stdout)[-800:])
+            cikti = (r.stderr or r.stdout or "").strip()
+            son_satir = cikti.splitlines()[-1] if cikti else f"çıkış kodu {r.returncode}"
+            # Asıl hata mesajı (son satır) başta dursun; kayıt 300 karakterde kesiliyor.
+            raise RuntimeError(son_satir[:500] + "\n---\n" + cikti[-800:])
         return json.loads(ozet.read_text(encoding="utf-8"))
 
     @staticmethod

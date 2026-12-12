@@ -34,12 +34,27 @@ class GroqSaglayici:
                     model=self.ad, messages=mesajlar, temperature=self.sicaklik, seed=tohum, **ek)
                 break
             except Exception as e:  # 429 hız sınırı ve geçici hatalar: üstel bekleme
+                ham = _arac_hatasi_uretimi(e)
+                if ham is not None:
+                    # gpt-oss bazen yerleşik bir araç (ör. repo_browser.open_file) çağırmaya çalışır;
+                    # araç tanımlanmadığı için Groq 400 tool_use_failed döner. Modelin ürettiği metni
+                    # yanıt olarak geri ver: döngü bunu GECERSIZ_JSON sayar ve JSON ister (koşu düşmez).
+                    return Yanit(ham, 0, "tool_use_failed")
                 if i == self.deneme - 1 or not _gecici(e):
                     raise
                 time.sleep(min(60, 2 ** i * 3) + random.random())
         detay = getattr(r.usage, "completion_tokens_details", None)
         return Yanit(r.choices[0].message.content or "", r.usage.total_tokens,
                      r.choices[0].finish_reason, getattr(detay, "reasoning_tokens", None) if detay else None)
+
+
+def _arac_hatasi_uretimi(e) -> str | None:
+    """Groq 400 'tool_use_failed' hatasıysa modelin ürettiği ham metni (failed_generation) döndürür."""
+    govde = getattr(e, "body", None)
+    hata = govde.get("error", govde) if isinstance(govde, dict) else None
+    if isinstance(hata, dict) and hata.get("code") == "tool_use_failed":
+        return str(hata.get("failed_generation") or "")
+    return None
 
 
 def _gecici(e) -> bool:
