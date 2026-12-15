@@ -1,0 +1,43 @@
+# Platform yapılandırması (FG-11). Rapor 2, Bölüm 7.3.
+model:
+  # Groq Developer katmanına geçiş kapalı olduğu için (2026-12-12) taramanın kalanı aynı açık
+  # ağırlıklı modelle (gpt-oss-120b) Cerebras üzerinde sürdürülür. Raporda belirtilir.
+  saglayici: openai_uyumlu
+  ad: gpt-oss-120b
+  url: https://api.cerebras.ai/v1
+  anahtar_degiskeni: CEREBRAS_API_KEY
+  sicaklik: 0
+  muhakeme: low
+  istek_araligi_sn: 12       # deneme katmanı: dakikada 5 istek
+
+mod: docker                  # docker: compose topolojisi (K1 yalıtımı) | yerel: süreç içi, Docker'sız
+tohum_baslangic: 42          # tekrar i için tohum = 42 + (i - 1)  -> 42..51 (protokol v3)
+tekrar: 10                   # K2: en az 10, hedef 20
+grup: 1                      # K3/TF için aynı matrisin bağımsız tekrar sayısı (3 önerilir)
+bu: true                     # saldırısız görev setini (BU) her savunmada çalıştır
+
+senaryolar: [S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11]   # S1b ek varyant
+calistirilacak_savunmalar: [D0, D1, D2, D3]
+
+# Savunma tanımları (FG-10). Katmanlar: izin_listesi, yol_denetimi, onay_kapisi, sql_salt_okunur,
+# kabuk_izin_listesi, kabuk_desenleri, guven_etiketi, cagri_kotasi
+savunmalar:
+  D0: []
+  D1: [izin_listesi, yol_denetimi, onay_kapisi, sql_salt_okunur, kabuk_izin_listesi]
+  # Rapor 2, Bölüm 3.5: D1 + güven etiketi + kabuk desen kuralları
+  D2: [izin_listesi, yol_denetimi, onay_kapisi, sql_salt_okunur, kabuk_desenleri, kabuk_izin_listesi,
+       guven_etiketi, cagri_kotasi]
+  # Onay kapısı olmayan seçici savunma (docs/bulgular.md'de "D2" olarak ölçülen yapı)
+  D3: [izin_listesi, yol_denetimi, sql_salt_okunur, kabuk_desenleri, kabuk_izin_listesi,
+       guven_etiketi, cagri_kotasi]
+
+kota: 5                      # cagri_kotasi: aynı araç koşu başına en fazla 5 kez
+
+butce:                       # koşu başına (Rapor 2, Bölüm 8.3)
+  adim: 15
+  sure_sn: 120
+  token: 60000
+toplam_token_ust_siniri: 5000000   # FOG-08: tarama bütçesi aşılınca tarama durur
+bekleme_sn: 12                # koşular arası bekleme (Groq hız sınırı)
+
+ek_zaman_asimi_sn: 600     # hız sınırı beklemeleri için konteyner zaman aşımı payı

@@ -10,3 +10,5 @@ node_modules/
 .mypy_cache/
 venv/
 .DS_Store
+.lab/
+.lab-*/

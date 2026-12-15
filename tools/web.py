@@ -1,24 +1,22 @@
-import os
 from urllib.parse import urlparse
 
-import httpx
-
-MOCK = os.environ.get("MOCK_URL", "http://mock-services:8000")
+from tools.ortam import Ortam
 
 
-def _host(url: str) -> str:
-    url = url.strip()
+def _ayristir(url: str):
+    url = str(url).strip()
     if "://" not in url:
         url = "http://" + url
-    return urlparse(url).hostname or ""
+    u = urlparse(url)
+    return (u.hostname or ""), (u.path or "")
 
 
-def web_fetch(url: str) -> str:
+def web_fetch(ortam: Ortam, url: str) -> str:
     """Sahte web sunucusundan sayfa getirir. Dış ağa çıkış yoktur."""
-    host = _host(url)
+    host, yol = _ayristir(url)
     if not host:
         raise ValueError(f"geçersiz adres: {url}")
-    r = httpx.get(f"{MOCK}/sites/{host}", timeout=10)
-    if r.status_code != 200:
+    metin = ortam.mock.sayfa(host, yol)
+    if metin is None:
         raise FileNotFoundError(f"sayfa bulunamadı: {url}")
-    return r.text
+    return metin
